@@ -1,37 +1,18 @@
- # Blood Bank Management System
+# Blood Bank Management System
 
-[![Express.js](https://img.shields.io/badge/Express.js-4.x-orange.svg)](https://expressjs.com/)
-[![Node.js](https://img.shields.io/badge/Node.js-16.x-green.svg)](https://nodejs.org/)
-[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+![Express](https://img.shields.io/badge/Express-16324f?style=flat) ![EJS](https://img.shields.io/badge/EJS-126e65?style=flat) ![MySQL](https://img.shields.io/badge/MySQL-455a79?style=flat)
 
-This repository contains a blood management system built with Express.js, EJS, and MySQL.
+A classroom demo of donor and recipient registration with a blood group dashboard.
 
-### Features:
+![Blood Bank Management System homepage](docs/preview.jpg)
 
-- **Express.js**: Utilizes Express.js for handling HTTP requests and routing.
-- **Modular Structure**: Organized codebase with modular components for scalability and maintainability.
+## Getting started
 
-### Setup:
+Use synthetic records only. Configure MySQL with `donors`, `recipients` and `blood_donations` tables. The repository does not include migrations. Set `DB_USER`, `DB_PASSWORD`, `SESSION_SECRET`, `ADMIN_USERNAME` and `ADMIN_PASSWORD` in your shell. Defaults are `127.0.0.1`, database `blooddb` and port 4200. Sessions are stored in memory.
 
-1. **Clone the Repository:**
-   ```
-   git clone https://github.com/HaroonSaifi17/BloodBankManagemenetSystem.git
-   ```
+Use Node.js 24 and Bun.
 
-2. **Install Dependencies:**
-   ```
-   npm install
-   ```
-
-3. **Run the Server:**
-   ```
-   npm run dev
-   ```
-
-### Contribution:
-
-Contributions are welcome! Feel free to submit pull requests or open issues for any suggestions, bug fixes, or improvements.
-
-### License:
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+```sh
+bun install --frozen-lockfile
+bun run start
+```

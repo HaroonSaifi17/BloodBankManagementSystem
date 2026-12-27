@@ -2,34 +2,28 @@ const express = require('express')
 const session = require('express-session')
 const app = express()
 const path = require('path')
-const port = 4200
+const port = process.env.PORT || 4200
+for (const key of ['SESSION_SECRET', 'ADMIN_USERNAME', 'ADMIN_PASSWORD', 'DB_USER', 'DB_PASSWORD']) {
+  if (!process.env[key]) throw new Error(`Missing ${key}`)
+}
 app.use(express.static(path.join(__dirname, 'public')))
 app.set('view engine', 'ejs')
-app.use(express.urlencoded({ extended: true }))
+app.use(express.urlencoded({ extended: false }))
 
 app.use(
   session({
-    secret: 'haroonsaifi',
+    secret: process.env.SESSION_SECRET,
     resave: false,
-    saveUninitialized: true,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, sameSite: 'lax' },
   })
 )
 
-const mysql = require('mysql')
-
-const connection = mysql.createConnection({
-  host: '127.0.0.1',
-  user: 'root',
-  password: '00000000',
-  database: 'blooddb',
-})
-
-connection.connect((error) => {
-  if (error) {
-    console.error('Error connecting to MySQL database:', error)
-  } else {
-    console.log('Connected to MySQL database!')
-  }
+const connection = require('mysql2').createPool({
+  host: process.env.DB_HOST || '127.0.0.1',
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME || 'blooddb',
 })
 
 app.get('/', (req, res) => {
@@ -53,40 +47,33 @@ app.get('/patientform', (req, res) => {
     res.status(500).json(error.message)
   }
 })
-app.post('/donorform', (req, res) => {
-  try {
-    connection.query(
-      `INSERT INTO donors  (name, age, gender,blood_group, phone_number, email,address) VALUES ( '${req.body.name}', ${req.body.age}, '${req.body.gender}', '${req.body.blood_group}', '${req.body.phone_number}', '${req.body.email}','dumy address')`,
-      (error, results1, fields) => {
-        if (error) {
-          console.error('Error querying database:', error)
-        }
-        res.render('blood/index')
+function register(table) {
+  return (req, res) => {
+    const fields = ['name', 'age', 'gender', 'blood_group', 'phone_number', 'email']
+    const values = fields.map(field => req.body[field])
+    if (values.some(value => typeof value !== 'string' || !value.trim()) ||
+        !/^\d{1,3}$/.test(req.body.age) || Number(req.body.age) < 1) {
+      return res.status(400).send('Please complete all fields with a valid age.')
+    }
+    connection.execute(
+      `INSERT INTO ${table} (name, age, gender, blood_group, phone_number, email, address)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [...values, ''],
+      error => {
+        if (error) return res.status(500).send('Registration could not be saved.')
+        res.redirect(303, '/')
       }
     )
-  } catch (error1) {
-    res.status(500).json(error1.message)
   }
-})
-app.post('/patientform', (req, res) => {
-  try {
-    connection.query(
-      `INSERT INTO recipients  (name, age, gender,blood_group, phone_number, email,address) VALUES ( '${req.body.name}', ${req.body.age}, '${req.body.gender}', '${req.body.blood_group}', '${req.body.phone_number}', '${req.body.email}','dumy address')`,
-      (error, results1, fields) => {
-        if (error) {
-          console.error('Error querying database:', error)
-        }
-        res.render('blood/index')
-      }
-    )
-  } catch (error1) {
-    res.status(500).json(error1.message)
-  }
-})
+}
+
+app.post('/donorform', register('donors'))
+app.post('/patientform', register('recipients'))
+
 app.get('/adminlogin', (req, res) => {
   try {
     if (!req.session.isAuthenticated) {
-      errorMessage = ''
+      const errorMessage = ''
       res.render('blood/adminlogin', { errorMessage })
     } else {
       res.redirect('admindashboard')
@@ -96,9 +83,12 @@ app.get('/adminlogin', (req, res) => {
   }
 })
 app.post('/adminlogin', (req, res) => {
-  if (req.body.username == 'Lareb' && req.body.password == '1234') {
-    req.session.isAuthenticated = true
-    res.redirect('/admindashboard')
+  if (req.body.username === process.env.ADMIN_USERNAME && req.body.password === process.env.ADMIN_PASSWORD) {
+    req.session.regenerate(error => {
+      if (error) return res.sendStatus(500)
+      req.session.isAuthenticated = true
+      res.redirect('/admindashboard')
+    })
   } else {
     const errorMessage = 'Invalid username or password'
     res.render('blood/adminlogin', { errorMessage })
@@ -112,58 +102,13 @@ app.get('/admindashboard', (req, res) => {
       'SELECT blood_group,count(*) from blood_donations group by blood_group',
       (error, results1, fields) => {
         if (error) {
-          console.error('Error querying database:', error)
+          return res.status(500).send('Unable to load records.')
         } else {
-          let results = results1
-          let obj = { blood_group: 'A+', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'O+', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'B+', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'AB+', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'A-', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'O+', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'B-', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-          obj = { blood_group: 'AB-', 'count(*)': 0 }
-          if (
-            !results.some((result) => result.blood_group === obj.blood_group)
-          ) {
-            results.push(obj)
-          }
-
+          const groups = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
+          const results = groups.map(blood_group =>
+            results1.find(row => row.blood_group === blood_group) ||
+            { blood_group, 'count(*)': 0 }
+          )
           res.render('blood/admindashboard', { results })
         }
       }
@@ -176,7 +121,7 @@ app.get('/admindonordetail', (req, res) => {
   } else {
     connection.query('SELECT * from donors', (error, results1, fields) => {
       if (error) {
-        console.error('Error querying database:', error)
+        return res.status(500).send('Unable to load records.')
       } else {
         let results = results1
         res.render('blood/admindonordetail', { results })
@@ -190,7 +135,7 @@ app.get('/adminpatientdetail', (req, res) => {
   } else {
     connection.query('SELECT * from recipients', (error, results1, fields) => {
       if (error) {
-        console.error('Error querying database:', error)
+        return res.status(500).send('Unable to load records.')
       } else {
         let results = results1
         res.render('blood/adminpatientdetail', { results })
